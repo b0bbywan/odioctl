@@ -6,3 +6,9 @@ set -e
 if [ "$1" = purge ]; then
     rm -rf /var/cache/odio
 fi
+
+# The postinst writes /etc/sudoers.d/odioctl, dpkg does not own it: take it
+# away with the binary it grants root to.
+case "$1" in
+    remove|purge) rm -f /etc/sudoers.d/odioctl ;;
+esac

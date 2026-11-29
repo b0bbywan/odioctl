@@ -11,6 +11,8 @@
 # particular no --config PATH — can be passed through sudo.
 # %:group is matched against /etc/group (via the plugin), not the caller's
 # group vector: a --user manager started before the membership landed has none.
+# sudo-rs has no plugin and does that by itself: there the postinst drops the
+# next line and spells the group %odioctl.
 Defaults group_plugin=system_group.so
 # XDG_RUNTIME_DIR is kept so the odio_progress callback finds odio-api's upgrade.sock.
 Defaults:%:odioctl env_keep += "XDG_RUNTIME_DIR"
