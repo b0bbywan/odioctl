@@ -29,9 +29,6 @@ jobs:
       - name: sudoers matches DAC catalog
         if: always()
         run: make check-sudoers
-      - name: sudoers syntax
-        if: always()
-        run: sudo visudo -cf data/sudoers/odioctl
 
   test:
     runs-on: ubuntu-latest
@@ -95,10 +92,68 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The postinst installs the sudoers fragment as is for classic sudo and
+  # rewritten for sudo-rs: check each against the sudo that reads it, for a
+  # fresh login's group vector and a stale one (sudo-rs reads /etc/group; the
+  # classic plugin does too).
+  sudoers:
+    needs: [deb]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:trixie
+            plugin: true
+          - image: ubuntu:26.04
+            plugin: false
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: odioctl-deb
+          path: dist/
+      # sudo first, as on a real system: in one run, Ubuntu's sudo pulls in
+      # sudo-rs, configured (taking /usr/bin/sudo over) after odioctl.
+      - name: Install sudo, then the .deb
+        run: |
+          apt-get update
+          apt-get install -y sudo
+          apt-get install -y ./dist/odioctl_*_amd64.deb
+      - name: sudo takes the fragment, silently
+        run: |
+          sudo -V | head -n1
+          stat -c '%a %U:%G' /etc/sudoers.d/odioctl | grep -qx '440 root:root'
+          if ${{ matrix.plugin }}; then
+            grep -q '^%:odioctl ' /etc/sudoers.d/odioctl
+          elif grep -v '^#' /etc/sudoers.d/odioctl | grep -qE 'group_plugin|%:'; then
+            echo "::error::classic-only syntax left for sudo-rs"; exit 1
+          fi
+          visudo -c
+          out=$(sudo -n true 2>&1)
+          [ -z "$out" ] || { echo "::error::sudo complains: $out"; exit 1; }
+      - name: The odioctl group gets exactly the listed commands
+        run: |
+          useradd -m u
+          usermod -aG odioctl u
+          for groups in "$(id -G u | tr ' ' ',')" "$(getent group users | cut -d: -f3)"; do
+            as_u() { setpriv --reuid=u --regid=u --groups="$groups" sudo -n -l "$@" >/dev/null; }
+            as_u /usr/bin/odioctl upgrade apply --progress
+            as_u /usr/bin/odioctl dac set hifiberry-dac
+            if as_u /usr/bin/odioctl dac set not-in-catalog; then
+              echo "::error::groups=$groups: an argv off the list is granted"; exit 1
+            fi
+          done
+      - name: Removal takes the fragment away
+        run: |
+          apt-get remove -y odioctl
+          test ! -e /etc/sudoers.d/odioctl
+
   # Release + APT reindex live in odio-ci (shared with the other packaging
   # repos). Only the .debs are attached: the package is the distribution.
   release:
-    needs: [deb]
+    needs: [deb, sudoers]
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write

@@ -113,7 +113,8 @@ since rewritten in Go.
   that would make every state reader a root user. Rules say `%:odioctl`
   (`group_plugin=system_group.so`): matched against `/etc/group`, not the
   caller's group vector, which a `--user` manager started before the
-  membership landed never has. `apply --progress` sets `XDG_RUNTIME_DIR` to
+  membership landed never has. sudo-rs has no plugin but reads `/etc/group`
+  itself: the postinst rewrites the fragment to plain `%odioctl` there. `apply --progress` sets `XDG_RUNTIME_DIR` to
   the target user's itself, sudo's `env_keep` is not relied on.
 - **upgrades.json is the contract with odio-ui and `upgrade apply`.** `check`
   sets `upgrade_available` on a version bump, on `pending_components`

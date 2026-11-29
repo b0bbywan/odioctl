@@ -51,7 +51,7 @@ The package ships (not auto-enabled — odios' installer enables them per user):
 
 Enable one socket or both: the service serves those that run and never binds
 anything itself, so a door odios leaves closed stays closed.
-| `/etc/sudoers.d/odioctl` | NOPASSWD for the `odioctl` group: `upgrade apply --progress`, `dac set <id>` (one line per id), `dac unset` |
+| `/etc/sudoers.d/odioctl` | NOPASSWD for the `odioctl` group: `upgrade apply --progress`, `dac set <id>` (one line per id), `dac unset` — written by the postinst from `/usr/share/odioctl/sudoers` |
 
 The postinst creates the `odioctl` system group and leaves it empty; odios adds
 its target user. It is deliberately not the `odio` group, which carries
@@ -62,6 +62,11 @@ It also owns where state.json and upgrades.json live, re-applied on every
 install: `/var/lib/odio` 2770 root:odio and `/var/cache/odio` 2775 root:odio
 (creating `odio` if odios has not yet). Purging the package removes the cache,
 never `/var/lib/odio`: state.json is not something to regenerate.
+
+The sudoers fragment is installed as is for classic sudo. Under sudo-rs (Ubuntu
+26.04's default), which has no `group_plugin` and resolves `%odioctl` from
+`/etc/group` by itself, the postinst drops the plugin line and spells the group
+`%odioctl`. Removing the package removes the fragment.
 
 ## CLI
 
