@@ -1,0 +1,5 @@
+# Arch counterpart of the groups debian/postinst creates. `odioctl` is the one
+# /etc/sudoers.d/odioctl grants root to, left empty (odios adds its target
+# user); `odio` carries state.json access and may already exist from odios.
+g odioctl - -
+g odio - -

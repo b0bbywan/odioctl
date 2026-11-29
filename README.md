@@ -30,7 +30,8 @@ node — upgrades, components and DAC selection today, and meant to grow with
 the rest of the node's settings. It started as a rewrite of the `odio-upgrade`
 script that used to ship inside [odios](https://github.com/b0bbywan/odios).
 A single static Go binary (stdlib only), packaged as per-arch `.deb`s on
-[apt.odio.love](https://apt.odio.love).
+[apt.odio.love](https://apt.odio.love), with Arch Linux packages
+(`.pkg.tar.zst`, x86_64/aarch64) attached to each release.
 
 ## Install
 
@@ -67,6 +68,12 @@ The sudoers fragment is installed as is for classic sudo. Under sudo-rs (Ubuntu
 26.04's default), which has no `group_plugin` and resolves `%odioctl` from
 `/etc/group` by itself, the postinst drops the plugin line and spells the group
 `%odioctl`. Removing the package removes the fragment.
+
+The Arch package needs no script for the groups and directories: `/usr/lib/sysusers.d/odioctl.conf`
+declares both groups and `/usr/lib/tmpfiles.d/odioctl.conf` the two directories,
+which pacman's systemd hooks apply on every install. Arch has no purge, so the
+cache stays on removal too. Arch's sudo is classic sudo: the package ships the
+fragment straight to `/etc/sudoers.d/odioctl`, as is.
 
 ## CLI
 
@@ -296,6 +303,7 @@ go run . web --bind 127.0.0.1 --state /tmp/state.json --config /tmp/config.txt
 go run . web --bind 127.0.0.1 --socket /tmp/odioctl-web.sock --state /tmp/state.json
 curl --unix-socket /tmp/odioctl-web.sock -H 'X-Forwarded-Prefix: /ui/admin' http://odio/
 make deb   # cross-compiles amd64/armhf/arm64 and packages via nfpm
+make arch  # same recipe, Arch packages for x86_64/aarch64
 ```
 
 `data/sudoers/odioctl` is generated from the DAC catalog: `make sudoers`
