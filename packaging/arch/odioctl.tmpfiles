@@ -1,0 +1,5 @@
+# Arch counterpart of debian/postinst: where state.json and upgrades.json
+# live. `d` re-applies mode and ownership on an existing directory, as the
+# postinst does on every install.
+d /var/lib/odio 2770 root odio -
+d /var/cache/odio 2775 root odio -

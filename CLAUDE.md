@@ -239,6 +239,7 @@ make lint    # gofmt + go vet
 make test    # go test ./...
 go run . web --bind 127.0.0.1 --state /tmp/state.json --config /tmp/config.txt
 make deb     # cross-compiles amd64/armhf/arm64 and packages via nfpm
+make arch    # Arch .pkg.tar.zst for x86_64/aarch64, same nfpm.yaml
 ```
 
 ## Layout
@@ -251,4 +252,6 @@ between requests: changes, actions, upgrades; components and dac for the
 writes; render, server, socket + `templates/`, `static/`),
 `cli`, `main.go` — that is also the import order, no cycles. `config/` holds
 the ldflags-injected version. `data/` (systemd --user units, sudoers),
-`debian/` (postinst, copyright — nfpm.yaml is the package recipe).
+`debian/` (postinst, copyright — nfpm.yaml is the package recipe, for both
+packagers), `packaging/arch/` (sysusers.d/tmpfiles.d: what the postinst does,
+for the Arch package).

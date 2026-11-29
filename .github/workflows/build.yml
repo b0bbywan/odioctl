@@ -56,6 +56,8 @@ jobs:
         run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.43.1
       - name: Build the .debs (amd64, armhf, arm64)
         run: make deb
+      - name: Build the Arch packages (x86_64, aarch64)
+        run: make arch
       - name: Install and smoke test
         run: |
           sudo apt-get install -y ./dist/odioctl_*_amd64.deb
@@ -84,6 +86,11 @@ jobs:
         with:
           name: odioctl-deb
           path: dist/*.deb
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: odioctl-arch
+          path: dist/*.pkg.tar.zst
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
@@ -150,16 +157,46 @@ jobs:
           apt-get remove -y odioctl
           test ! -e /etc/sudoers.d/odioctl
 
+  # The x86_64 package the deb job built, installed with pacman: sysusers.d and
+  # tmpfiles.d stand in for the postinst there.
+  arch:
+    needs: [deb]
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: odioctl-arch
+          path: dist/
+      - name: Install and smoke test
+        run: |
+          pacman -Sy --noconfirm
+          # The tmpfiles hook trips on journal-nocow.conf in a container
+          # (uninitialized /etc) and says so; odioctl's own lines still apply.
+          pacman -U --noconfirm dist/odioctl-*-x86_64.pkg.tar.zst
+          odioctl --version
+          odioctl dac list >/dev/null
+          test -f /usr/lib/systemd/user/odio-upgrade.service
+          test -f /usr/lib/systemd/user/odioctl-web.socket
+          visudo -cf /etc/sudoers.d/odioctl
+          stat -c '%a' /etc/sudoers.d/odioctl | grep -qx 440
+          stat -c '%a' /etc/sudoers.d | grep -qx 750
+          getent group odioctl
+          stat -c '%a %U:%G' /var/lib/odio | grep -qx '2770 root:odio'
+          stat -c '%a %U:%G' /var/cache/odio | grep -qx '2775 root:odio'
+
   # Release + APT reindex live in odio-ci (shared with the other packaging
-  # repos). Only the .debs are attached: the package is the distribution.
+  # repos). Only the packages are attached (.deb, and .pkg.tar.zst for the
+  # pacman repo): the package is the distribution.
   release:
-    needs: [deb, sudoers]
+    needs: [deb, sudoers, arch]
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
-    uses: b0bbywan/odio-ci/.github/workflows/release.yml@v1.0.3
+    uses: b0bbywan/odio-ci/.github/workflows/release.yml@v1.1.0
     with:
-      artifact_pattern: odioctl-deb
+      artifact_pattern: 'odioctl-{deb,arch}'
     secrets:
       apt_repo_token: ${{ secrets.APT_REPO_TOKEN }}
 
