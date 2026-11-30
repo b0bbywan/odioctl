@@ -254,4 +254,5 @@ writes; render, server, socket + `templates/`, `static/`),
 the ldflags-injected version. `data/` (systemd --user units, sudoers),
 `debian/` (postinst, copyright — nfpm.yaml is the package recipe, for both
 packagers), `packaging/arch/` (sysusers.d/tmpfiles.d: what the postinst does,
-for the Arch package).
+for the Arch package), `packaging/install-check.sh` (what CI asserts on an
+installed package, after apt or pacman: CLI, units, groups, sudoers grants).
